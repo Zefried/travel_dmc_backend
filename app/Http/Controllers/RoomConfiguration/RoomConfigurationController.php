@@ -20,6 +20,7 @@ class RoomConfigurationController extends Controller
             'meal_code' => 'nullable|in:RO,HB,FB,AI',
             'description' => 'nullable|string',
             'extra_price' => 'nullable|numeric|min:0',
+            'on_season_price' => 'nullable|numeric|min:0',
             'status' => 'nullable|string|max:50',
         ];
     }
@@ -33,6 +34,7 @@ class RoomConfigurationController extends Controller
             'description' => 'sometimes|nullable|string',
             'meal_code' => 'sometimes|nullable|in:RO,HB,FB,AI',
             'extra_price' => 'sometimes|nullable|numeric|min:0',
+            'on_season_price' => 'sometimes|nullable|numeric|min:0',
             'status' => 'sometimes|nullable|string|max:50',
         ];
     }

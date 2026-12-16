@@ -28,10 +28,9 @@ class AuthController extends Controller
 
     public function register(Request $request)
     {
-
         $result = $this->auth->register($request->all());
 
-        return response()->json($result);
+        return response()->json($result, $result['code']);
     }
 
     public function logout(Request $request)

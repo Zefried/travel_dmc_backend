@@ -170,7 +170,7 @@ class CityController extends Controller
 
             $cities = $query
                 ->latest()
-                ->paginate(2);
+                ->paginate(10);
 
             return response()->json([
                 'status' => true,
@@ -224,4 +224,27 @@ class CityController extends Controller
         }
     }
 
+    public function destroy($id)
+    {
+        try {
+            $city = City::find($id);
+            if (!$city) {
+                return response()->json(['status' => false, 'message' => 'City not found.'], 404);
+            }
+            if (
+                \App\Models\Property::where('city_id', $city->id)->exists() ||
+                \App\Models\Activity::where('city_id', $city->id)->exists()
+            ) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Cannot delete city linked to properties or activities.',
+                ], 422);
+            }
+            $city->delete();
+            return response()->json(['status' => true, 'message' => 'City deleted successfully.'], 200);
+        } catch (Throwable $e) {
+            Log::error('Failed to delete city', ['city_id' => $id, 'error' => $e->getMessage()]);
+            return response()->json(['status' => false, 'message' => 'Failed to delete city.'], 500);
+        }
+    }
 }

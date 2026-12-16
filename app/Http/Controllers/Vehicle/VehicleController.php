@@ -374,4 +374,123 @@ class VehicleController extends Controller
             ], 500);
         }
     }
+
+    public function destroy(Request $request, $id)
+    {
+        try {
+            $vehicle = Vehicle::find($id);
+            if (!$vehicle) {
+                return response()->json(['status' => false, 'message' => 'Vehicle not found.'], 404);
+            }
+
+            $user = $request->user();
+            if ($user->role !== 'admin' && (int) $vehicle->vehicle_admin_id !== (int) $user->id) {
+                return response()->json(['status' => false, 'message' => 'Unauthorized.'], 403);
+            }
+
+            \Illuminate\Support\Facades\DB::transaction(function () use ($vehicle) {
+                $vehicle->busySchedules()->delete();
+                $vehicle->delete();
+            });
+
+            return response()->json(['status' => true, 'message' => 'Vehicle deleted successfully.'], 200);
+        } catch (Throwable $e) {
+            Log::error('Failed to delete vehicle', ['vehicle_id' => $id, 'error' => $e->getMessage()]);
+            return response()->json(['status' => false, 'message' => 'Failed to delete vehicle.'], 500);
+        }
+    }
+
+    public function bulkStoreStream(Request $request)
+    {
+        if ($request->user()->role !== 'admin') {
+            return response()->json([
+                'status' => false,
+                'message' => 'Only the main admin can bulk import vehicles.',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'vehicle_admin_id' => 'required|integer|exists:users,id,role,vehicle_admin',
+            'vehicles' => 'required|array|min:1',
+            'vehicles.*.name' => 'required|string|max:255',
+            'vehicles.*.type' => 'nullable|string|max:255',
+            'vehicles.*.model' => 'nullable|string|max:255',
+            'vehicles.*.registration_no' => 'required|string|max:255',
+            'vehicles.*.seating_capacity' => 'nullable|integer|min:1',
+            'vehicles.*.color' => 'nullable|string|max:100',
+            'vehicles.*.driver_name' => 'nullable|string|max:255',
+            'vehicles.*.driver_phone' => 'nullable|string|max:50',
+        ]);
+
+        return response()->stream(function () use ($validated) {
+            $emit = function (array $payload) {
+                echo 'data: ' . json_encode($payload) . "\n\n";
+                if (ob_get_level() > 0) {
+                    @ob_flush();
+                }
+                @flush();
+            };
+
+            try {
+                $total = count($validated['vehicles']);
+                $emit([
+                    'step' => 'start',
+                    'status' => 'processing',
+                    'message' => "Starting atomic bulk import for {$total} vehicle(s)...",
+                ]);
+
+                $count = 0;
+
+                \Illuminate\Support\Facades\DB::transaction(function () use ($validated, $emit, &$count) {
+                    foreach ($validated['vehicles'] as $idx => $v) {
+                        $num = $idx + 1;
+                        $vehicle = Vehicle::updateOrCreate(
+                            [
+                                'vehicle_admin_id' => $validated['vehicle_admin_id'],
+                                'registration_no' => trim($v['registration_no']),
+                            ],
+                            [
+                                'name' => trim($v['name']),
+                                'type' => $v['type'] ?? 'SUV',
+                                'model' => $v['model'] ?? null,
+                                'seating_capacity' => $v['seating_capacity'] ?? 4,
+                                'color' => $v['color'] ?? null,
+                                'driver_name' => $v['driver_name'] ?? null,
+                                'driver_phone' => $v['driver_phone'] ?? null,
+                                'status' => 'active',
+                            ]
+                        );
+                        $count++;
+
+                        $emit([
+                            'step' => "vehicle_{$num}",
+                            'status' => 'done',
+                            'message' => "[{$num}] Saved \"{$vehicle->name}\" ({$vehicle->registration_no}).",
+                        ]);
+                    }
+                });
+
+                $emit([
+                    'step' => 'complete',
+                    'status' => 'done',
+                    'message' => "Bulk import complete! {$count} vehicle(s) saved.",
+                    'vehicles_count' => $count,
+                ]);
+            } catch (Throwable $e) {
+                Log::error('Bulk vehicle stream failed', [
+                    'error' => $e->getMessage(),
+                ]);
+
+                $emit([
+                    'step' => 'error',
+                    'status' => 'error',
+                    'message' => 'Bulk import failed (rolled back): ' . $e->getMessage(),
+                ]);
+            }
+        }, 200, [
+            'Content-Type' => 'text/event-stream',
+            'Cache-Control' => 'no-cache',
+            'X-Accel-Buffering' => 'no',
+        ]);
+    }
 }

@@ -169,6 +169,13 @@ class VehicleBusyScheduleController extends Controller
                 ], 404);
             }
 
+            if (strtolower($schedule->reason) === 'booking') {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Confirmed booking schedules cannot be modified by Vehicle Admin. Contact Main Admin.'
+                ], 403);
+            }
+
             $vehicle = Vehicle::find($validated['vehicle_id']);
             if ($vehicle->vehicle_admin_id != $request->user()->id) {
                 return response()->json([
@@ -256,6 +263,13 @@ class VehicleBusyScheduleController extends Controller
                     'status' => false,
                     'message' => 'Busy schedule not found.'
                 ], 404);
+            }
+
+            if (strtolower($schedule->reason) === 'booking') {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Confirmed booking schedules cannot be modified by Vehicle Admin. Contact Main Admin.'
+                ], 403);
             }
 
             $schedule->delete();

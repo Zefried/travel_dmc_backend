@@ -152,4 +152,25 @@ class CountryController extends Controller
             ], 500);
         }
     }
+
+    public function destroy($id)
+    {
+        try {
+            $country = Country::find($id);
+            if (!$country) {
+                return response()->json(['status' => false, 'message' => 'Country not found.'], 404);
+            }
+            if (\App\Models\State::where('country_id', $country->id)->exists()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Cannot delete country with existing states.',
+                ], 422);
+            }
+            $country->delete();
+            return response()->json(['status' => true, 'message' => 'Country deleted successfully.'], 200);
+        } catch (Throwable $e) {
+            Log::error('Failed to delete country', ['country_id' => $id, 'error' => $e->getMessage()]);
+            return response()->json(['status' => false, 'message' => 'Failed to delete country.'], 500);
+        }
+    }
 }

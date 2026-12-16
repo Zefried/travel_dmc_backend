@@ -16,6 +16,7 @@ class RoomConfiguration extends Model
         'meal_code',
         'description',
         'extra_price',
+        'on_season_price',
         'status',
     ];
 

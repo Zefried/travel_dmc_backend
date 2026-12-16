@@ -26,10 +26,12 @@ use Illuminate\Support\Facades\Route;
 
 
 Route::get('/public/activities', [ActivityController::class, 'list']);
+Route::get('/public/cities', [\App\Http\Controllers\PublicCatalogController::class, 'cities']);
 
 Route::post('/register',[AuthController::class, 'register']);
 Route::post('/login',[AuthController::class, 'login']);
 Route::post('/logout', [AuthController::class, 'logout'])->middleware('auth:sanctum');
+Route::post('/razorpay/webhook', [\App\Http\Controllers\RazorpayController::class, 'webhook']);
 
 
 Route::prefix('admin')
@@ -45,21 +47,20 @@ Route::prefix('admin')
         
         Route::post('/countries', [CountryController::class, 'store']);
         Route::patch('/countries/{id}', [CountryController::class, 'update']);
+        Route::delete('/countries/{id}', [CountryController::class, 'destroy']);
         Route::get('/countries', [CountryController::class, 'index']);
 
         Route::post('/states', [StateController::class, 'store']);
         Route::patch('/states/{id}', [StateController::class, 'update']);
+        Route::delete('/states/{id}', [StateController::class, 'destroy']);
         Route::get('/states', [StateController::class, 'index']);
         Route::get('/states/options', [StateController::class, 'options']);
 
         Route::post('/cities', [CityController::class, 'store']);
         Route::patch('/cities/{id}', [CityController::class, 'update']);
+        Route::delete('/cities/{id}', [CityController::class, 'destroy']);
         Route::get('/cities', [CityController::class, 'index']);
         Route::get('/cities/options', [CityController::class, 'options']);
-
-
-        // Route::post('/bookings', [BookingController::class, 'store']);
-        // Route::patch('/bookings/{id}', [BookingController::class, 'update']);
 
         Route::post('/rooms', [RoomController::class, 'store']);
         Route::patch('/rooms/{id}', [RoomController::class, 'update']);
@@ -73,6 +74,16 @@ Route::prefix('admin')
         Route::get('/vehicles/availability', [VehicleController::class, 'availability']); // vehicle availability
         Route::post('/vehicles/booking-requests', [\App\Http\Controllers\Vehicle\VehicleBookingRequestController::class, 'store']);
         Route::get('/vehicles/booking-requests/status', [\App\Http\Controllers\Vehicle\VehicleBookingRequestController::class, 'indexForMainAdmin']);
+        Route::patch('/vehicles/booking-requests/{id}/cancel', [\App\Http\Controllers\Vehicle\VehicleBookingRequestController::class, 'cancelByMainAdmin']);
+
+        // Global Partial Payment Settings & Follow-ups
+        Route::patch('/payment-settings', [\App\Http\Controllers\PaymentSettingController::class, 'update']);
+        Route::get('/payment-followups', [\App\Http\Controllers\PaymentSettingController::class, 'followups']);
+        Route::patch('/payment-followups/{id}/record-payment', [\App\Http\Controllers\PaymentSettingController::class, 'recordPayment']);
+        Route::patch('/payment-followups/{id}/mark-paid', [\App\Http\Controllers\PaymentSettingController::class, 'markPaid']);
+        Route::patch('/bookings/{id}/status', [\App\Http\Controllers\BookingManagementController::class, 'updateStatus']);
+        Route::delete('/bookings/{id}', [\App\Http\Controllers\BookingManagementController::class, 'destroy']);
+        Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'adminDashboard']);
     });
 
     // Notifications (Available to all authenticated users)
@@ -80,6 +91,24 @@ Route::prefix('admin')
         Route::get('/notifications', [\App\Http\Controllers\NotificationController::class, 'index']);
         Route::patch('/notifications/{id}/read', [\App\Http\Controllers\NotificationController::class, 'markAsRead']);
         Route::patch('/notifications/read-all', [\App\Http\Controllers\NotificationController::class, 'markAllAsRead']);
+
+        // Dynamic Proposal Builder & Checkout
+        Route::get('/payment-settings', [\App\Http\Controllers\PaymentSettingController::class, 'show']);
+        Route::get('/proposals/city-catalog', [\App\Http\Controllers\ProposalController::class, 'cityCatalog']);
+        Route::get('/proposals', [\App\Http\Controllers\ProposalController::class, 'index']);
+        Route::post('/proposals', [\App\Http\Controllers\ProposalController::class, 'store']);
+        Route::get('/proposals/{id}', [\App\Http\Controllers\ProposalController::class, 'show']);
+        Route::patch('/proposals/{id}/markup', [\App\Http\Controllers\ProposalController::class, 'updateMarkup']);
+        Route::post('/proposals/{id}/book', [\App\Http\Controllers\ProposalController::class, 'book']);
+        Route::delete('/proposals/{id}', [\App\Http\Controllers\ProposalController::class, 'destroy']);
+
+        // Razorpay Checkout
+        Route::post('/razorpay/create-order', [\App\Http\Controllers\RazorpayController::class, 'createOrder']);
+        Route::post('/razorpay/verify-payment', [\App\Http\Controllers\RazorpayController::class, 'verifyPayment']);
+
+        // Bookings Overview & Agent Dashboard
+        Route::get('/bookings', [\App\Http\Controllers\BookingManagementController::class, 'index']);
+        Route::get('/agent/dashboard', [\App\Http\Controllers\BookingManagementController::class, 'agentDashboard']);
     });
 
 
@@ -89,6 +118,8 @@ Route::prefix('hotel')
     ->group(function () {
 
         Route::post('/properties', [PropertyController::class, 'store']);
+        Route::post('/properties/wizard-stream', [PropertyController::class, 'storeWizardStream']);
+        Route::post('/properties/bulk-stream', [PropertyController::class, 'bulkStoreStream']);
         Route::patch('/properties/{id}', [PropertyController::class, 'update']);
         Route::get('/properties/options', [PropertyController::class, 'options']);
         Route::get('/properties/room-types', [PropertyController::class, 'propertiesForRoomType']);       
@@ -129,6 +160,7 @@ Route::prefix('hotel')
         Route::post('/room-busy-schedules', [\App\Http\Controllers\Hotel\RoomBusyScheduleController::class, 'store']);
         Route::patch('/room-busy-schedules/{id}', [\App\Http\Controllers\Hotel\RoomBusyScheduleController::class, 'update']);
         Route::delete('/room-busy-schedules/{id}', [\App\Http\Controllers\Hotel\RoomBusyScheduleController::class, 'destroy']);
+        Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'hotelDashboard']);
 });
 
 
@@ -137,6 +169,7 @@ Route::prefix('vehicle')
     ->group(function () {
      
     Route::post('/',[VehicleController::class, 'store']);
+    Route::post('/bulk-stream', [VehicleController::class, 'bulkStoreStream']);
     Route::get('/list',[VehicleController::class, 'list']);
     
     Route::get('/busy-schedules', [\App\Http\Controllers\VehicleBusyScheduleController::class, 'index']);
@@ -146,8 +179,10 @@ Route::prefix('vehicle')
 
     Route::get('/booking-requests', [\App\Http\Controllers\Vehicle\VehicleBookingRequestController::class, 'indexForVehicleAdmin']);
     Route::patch('/booking-requests/{id}/status', [\App\Http\Controllers\Vehicle\VehicleBookingRequestController::class, 'updateStatus']);
+    Route::get('/dashboard', [\App\Http\Controllers\DashboardController::class, 'vehicleDashboard']);
 
     Route::patch('/{id}',[VehicleController::class, 'update']);
+    Route::delete('/{id}',[VehicleController::class, 'destroy']);
 });
 
 
@@ -156,20 +191,26 @@ Route::prefix('activity')
     ->group(function () {
     
     Route::post('/', [ActivityController::class, 'store']);
+    Route::post('/bulk-stream', [ActivityController::class, 'bulkStoreStream']);
     Route::get('/list', [ActivityController::class, 'list']);
     Route::patch('/{id}', [ActivityController::class, 'update']);
+    Route::delete('/{id}', [ActivityController::class, 'destroy']);
 
       // Activity Transfers
     Route::get('/transfers', [ActivityController::class, 'listTransfers']);
     Route::post('/transfers', [ActivityController::class, 'storeTransfer']);
+    Route::patch('/transfers/{id}', [ActivityController::class, 'updateTransfer']);
+    Route::delete('/transfers/{id}', [ActivityController::class, 'destroyTransfer']);
     
 });
 
 Route::prefix('images')
-    ->middleware(['auth:sanctum', CheckAdmin::class]) 
+    ->middleware(['auth:sanctum', HotelAdminCheck::class])
     ->group(function () {
 
       Route::get('/', [ImageController::class, 'index']);
       Route::post('/', [ImageController::class, 'store']);
-    
+      Route::patch('/{id}/primary', [ImageController::class, 'setPrimary']);
+      Route::delete('/{id}', [ImageController::class, 'destroy']);
+
 });

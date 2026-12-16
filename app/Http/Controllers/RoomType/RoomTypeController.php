@@ -37,6 +37,9 @@ class RoomTypeController extends Controller
 
             'status' => 'sometimes|nullable|in:active,inactive',
             'base_price' => 'sometimes|nullable|numeric|min:0',
+            'on_season_rate' => 'sometimes|nullable|numeric|min:0',
+            'agent_discount_type' => 'sometimes|nullable|in:percentage,flat',
+            'agent_discount_value' => 'sometimes|nullable|numeric|min:0',
         ];
     }
 
@@ -64,6 +67,9 @@ class RoomTypeController extends Controller
             'description' => 'sometimes|nullable|string',
 
             'base_price' => 'sometimes|nullable|numeric|min:0',
+            'on_season_rate' => 'sometimes|nullable|numeric|min:0',
+            'agent_discount_type' => 'sometimes|nullable|in:percentage,flat',
+            'agent_discount_value' => 'sometimes|nullable|numeric|min:0',
             'status' => 'sometimes|nullable|in:active,inactive',
         ];
     }

@@ -2,94 +2,142 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
+use App\Models\City;
 use App\Models\Country;
 use App\Models\State;
-use App\Models\City;
-use Illuminate\Support\Str;
+use Illuminate\Database\Seeder;
 
 class LocationSeeder extends Seeder
 {
     /**
-     * Run the database seeds.
-     *
-     * @return void
+     * Seed India and all Northeast India states & destinations.
      */
-    public function run()
+    public function run(): void
     {
-        $locations = [
-            'India' => [
-                'code' => 'IN',
-                'states' => [
-                    'Maharashtra' => ['code' => 'MH', 'cities' => ['Mumbai', 'Pune', 'Nagpur', 'Nashik', 'Aurangabad']],
-                    'Karnataka' => ['code' => 'KA', 'cities' => ['Bengaluru', 'Mysuru', 'Mangaluru', 'Hubballi', 'Belagavi']],
-                    'Delhi' => ['code' => 'DL', 'cities' => ['New Delhi', 'North Delhi', 'South Delhi', 'East Delhi', 'West Delhi']],
-                    'Tamil Nadu' => ['code' => 'TN', 'cities' => ['Chennai', 'Coimbatore', 'Madurai', 'Tiruchirappalli', 'Salem']],
-                    'Gujarat' => ['code' => 'GJ', 'cities' => ['Ahmedabad', 'Surat', 'Vadodara', 'Rajkot', 'Bhavnagar']],
+        $india = Country::firstOrCreate(
+            ['code' => 'IN'],
+            [
+                'name' => 'India',
+                'status' => 'active',
+            ]
+        );
+
+        $northeast = [
+            [
+                'name' => 'Assam',
+                'code' => 'AS',
+                'cities' => [
+                    'Guwahati', 'Kaziranga', 'Jorhat', 'Majuli', 'Sivasagar',
+                    'Dibrugarh', 'Tinsukia', 'Tezpur', 'Silchar', 'Haflong',
+                    'Diphu', 'Nagaon', 'Bongaigaon', 'Goalpara', 'Barpeta',
+                    'Nalbari', 'Dhubri', 'North Lakhimpur', 'Dhemaji', 'Karimganj',
+                    'Hailakandi', 'Golaghat', 'Kokrajhar', 'Manas', 'Pobitora',
+                    'Lumding', 'Digboi', 'Margherita', 'Hajo', 'Sualkuchi',
+                    'Bishwanath Chariali', 'Mangaldai', 'Morigaon', 'Udalguri', 'Chirang',
+                    'Baksa', 'Sonari', 'Nazira', 'Moran', 'Umrangso',
                 ],
             ],
-            'Thailand' => [
-                'code' => 'TH',
-                'states' => [
-                    'Bangkok' => ['code' => 'BKK', 'cities' => ['Phra Nakhon', 'Dusit', 'Bang Rak', 'Pathum Wan', 'Chatuchak']],
-                    'Chiang Mai' => ['code' => 'CMI', 'cities' => ['Mueang Chiang Mai', 'Fang', 'Mae Rim', 'San Kamphaeng', 'Hang Dong']],
-                    'Phuket' => ['code' => 'PKT', 'cities' => ['Phuket Town', 'Patong', 'Karon', 'Kata', 'Thalang']],
-                    'Chon Buri' => ['code' => 'CBI', 'cities' => ['Pattaya', 'Si Racha', 'Sattahip', 'Ban Bueng', 'Phan Thong']],
-                    'Surat Thani' => ['code' => 'SNI', 'cities' => ['Koh Samui', 'Koh Phangan', 'Mueang Surat Thani', 'Chaiya', 'Don Sak']],
+            [
+                'name' => 'Meghalaya',
+                'code' => 'ML',
+                'cities' => [
+                    'Shillong', 'Cherrapunji (Sohra)', 'Dawki', 'Mawlynnong', 'Shnongpdeng',
+                    'Mawsynram', 'Nongstoin', 'Tura', 'Jowai', 'Nongpoh',
+                    'Williamnagar', 'Baghmara', 'Laitlum', 'Mawphlang', 'Smit',
+                    'Mairang', 'Resubelpara', 'Ampati', 'Khliehriat', 'Ranikor',
+                    'Nartiang', 'Umiam', 'Bongre', 'Siju', 'Balpakram',
                 ],
             ],
-            'Vietnam' => [
-                'code' => 'VN',
-                'states' => [
-                    'Hanoi' => ['code' => 'HN', 'cities' => ['Ba Dinh', 'Hoan Kiem', 'Tay Ho', 'Dong Da', 'Hai Ba Trung']],
-                    'Ho Chi Minh City' => ['code' => 'SG', 'cities' => ['District 1', 'District 3', 'District 5', 'District 7', 'Tan Binh']],
-                    'Da Nang' => ['code' => 'DN', 'cities' => ['Hai Chau', 'Thanh Khe', 'Son Tra', 'Ngu Hanh Son', 'Lien Chieu']],
-                    'Quang Nam' => ['code' => 'QN', 'cities' => ['Hoi An', 'Tam Ky', 'Dien Ban', 'Duy Xuyen', 'Nui Thanh']],
-                    'Khanh Hoa' => ['code' => 'KH', 'cities' => ['Nha Trang', 'Cam Ranh', 'Ninh Hoa', 'Dien Khanh', 'Van Ninh']],
+            [
+                'name' => 'Arunachal Pradesh',
+                'code' => 'AR',
+                'cities' => [
+                    'Itanagar', 'Naharlagun', 'Tawang', 'Bomdila', 'Dirang',
+                    'Ziro', 'Pasighat', 'Aalo (Along)', 'Roing', 'Tezu',
+                    'Anini', 'Mechuka', 'Bhalukpong', 'Sela Pass', 'Sangti Valley',
+                    'Namsai', 'Changlang', 'Khonsa', 'Yingkiong', 'Daporijo',
+                    'Seppa', 'Miao', 'Hayuliang', 'Kibithoo', 'Zemithang',
+                    'Namdapha', 'Dong Valley', 'Tuting', 'Mayodia', 'Basar',
                 ],
             ],
-            'Malaysia' => [
-                'code' => 'MY',
-                'states' => [
-                    'Kuala Lumpur' => ['code' => 'KL', 'cities' => ['Bukit Bintang', 'Cheras', 'Kepong', 'Setapak', 'Wangsa Maju']],
-                    'Selangor' => ['code' => 'SGR', 'cities' => ['Petaling Jaya', 'Subang Jaya', 'Shah Alam', 'Klang', 'Sepang']],
-                    'Penang' => ['code' => 'PNG', 'cities' => ['George Town', 'Butterworth', 'Bayan Lepas', 'Balik Pulau', 'Nibong Tebal']],
-                    'Johor' => ['code' => 'JHR', 'cities' => ['Johor Bahru', 'Batu Pahat', 'Muar', 'Kluang', 'Kota Tinggi']],
-                    'Sabah' => ['code' => 'SBH', 'cities' => ['Kota Kinabalu', 'Sandakan', 'Tawau', 'Lahad Datu', 'Keningau']],
+            [
+                'name' => 'Sikkim',
+                'code' => 'SK',
+                'cities' => [
+                    'Gangtok', 'Pelling', 'Lachung', 'Lachen', 'Yumthang Valley',
+                    'Ravangla', 'Namchi', 'Yuksom', 'Zuluk', 'Aritar',
+                    'Nathula', 'Tsomgo', 'Mangan', 'Chungthang', 'Soreng',
+                    'Gyalshing', 'Singtam', 'Rangpo', 'Jorethang', 'Dzongu',
+                    'Kaluk', 'Rinchenpong', 'Gurudongmar', 'Thangu', 'Pakyong',
+                    'Rhenock', 'Temi', 'Borong', 'Khecheopalri', 'Hee Bermiok',
+                ],
+            ],
+            [
+                'name' => 'Nagaland',
+                'code' => 'NL',
+                'cities' => [
+                    'Kohima', 'Dimapur', 'Mokokchung', 'Mon', 'Wokha',
+                    'Zunheboto', 'Tuensang', 'Phek', 'Kiphire', 'Longleng',
+                    'Peren', 'Chumoukedima', 'Dzukou Valley (Viswema)', 'Khonoma', 'Touphema',
+                    'Pfutsero', 'Longwa', 'Meluri', 'Shamator', 'Noklak',
+                    'Niuland', 'Tseminyu', 'Kisama', 'Benreu', 'Dzuleke',
+                ],
+            ],
+            [
+                'name' => 'Manipur',
+                'code' => 'MN',
+                'cities' => [
+                    'Imphal', 'Loktak (Moirang)', 'Ukhrul', 'Senapati', 'Churachandpur',
+                    'Thoubal', 'Bishnupur', 'Chandel', 'Tamenglong', 'Moreh',
+                    'Kangpokpi', 'Kakching', 'Jiribam', 'Mao', 'Shirui',
+                    'Noney', 'Tengnoupal', 'Kamjong', 'Pherzawl', 'Andro',
+                    'Keibul Lamjao', 'Dzuko (Manipur)', 'Barak Waterfall', 'Thalon',
+                ],
+            ],
+            [
+                'name' => 'Mizoram',
+                'code' => 'MZ',
+                'cities' => [
+                    'Aizawl', 'Lunglei', 'Champhai', 'Serchhip', 'Kolasib',
+                    'Lawngtlai', 'Saiha (Siaha)', 'Mamit', 'Hnahthial', 'Khawzawl',
+                    'Saitual', 'Reiek', 'Vangchhia', 'Phawngpui', 'Thenzawl',
+                    'Zokhawthar', 'Tamdil', 'Vairengte', 'Bairabi', 'Seling',
+                ],
+            ],
+            [
+                'name' => 'Tripura',
+                'code' => 'TR',
+                'cities' => [
+                    'Agartala', 'Udaipur', 'Unakoti (Kailashahar)', 'Dharmanagar', 'Belonia',
+                    'Ambassa', 'Khowai', 'Bishramganj', 'Sonamura', 'Sabroom',
+                    'Jampui Hills', 'Neermahal (Melaghar)', 'Sepahijala', 'Kamalpur', 'Teliamura',
+                    'Amarpur', 'Kumarghat', 'Panisagar', 'Chabimura', 'Dumboor',
                 ],
             ],
         ];
 
-        foreach ($locations as $countryName => $countryData) {
-            $country = Country::firstOrCreate(
-                ['name' => $countryName],
-                ['code' => $countryData['code'], 'status' => 1]
+        foreach ($northeast as $stateData) {
+            $state = State::firstOrCreate(
+                [
+                    'country_id' => $india->id,
+                    'name' => $stateData['name'],
+                ],
+                [
+                    'code' => $stateData['code'],
+                    'status' => 'active',
+                ]
             );
 
-            foreach ($countryData['states'] as $stateName => $stateData) {
-                $state = State::firstOrCreate(
+            foreach ($stateData['cities'] as $cityName) {
+                City::firstOrCreate(
                     [
-                        'country_id' => $country->id,
-                        'name' => $stateName,
+                        'state_id' => $state->id,
+                        'name' => $cityName,
                     ],
                     [
-                        'code' => $stateData['code'],
-                        'status' => 1,
+                        'status' => 'active',
                     ]
                 );
-
-                foreach ($stateData['cities'] as $cityName) {
-                    City::firstOrCreate(
-                        [
-                            'state_id' => $state->id,
-                            'name' => $cityName,
-                        ],
-                        [
-                            'code' => strtoupper(substr(str_replace(' ', '', $cityName), 0, 3)),
-                            'status' => 1,
-                        ]
-                    );
-                }
             }
         }
     }

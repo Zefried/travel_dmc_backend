@@ -140,7 +140,7 @@ class RoomController extends Controller
 
             $rooms = $query
                 ->latest()
-                ->paginate(2);
+                ->paginate(10);
 
             return response()->json([
                 'status' => true,

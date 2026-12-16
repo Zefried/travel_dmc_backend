@@ -7,6 +7,7 @@ use App\Models\Vehicle;
 use App\Models\VehicleBookingRequest;
 use App\Models\VehicleBusySchedule;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\ValidationException;
 use App\Notifications\BookingRequestCreatedNotification;
@@ -179,95 +180,109 @@ class VehicleBookingRequestController extends Controller
                 'rejection_note' => 'required_if:status,rejected|nullable|string|max:1000'
             ]);
 
-            // Find request and verify ownership via the associated vehicle strictly
-            $bookingRequest = VehicleBookingRequest::where('id', $id)
-                ->whereHas('vehicle', function($q) use ($user) {
-                    $q->where('vehicle_admin_id', $user->id);
-                })
-                ->first();
+            $result = DB::transaction(function () use ($user, $id, $validated) {
+                // Find request and verify ownership via the associated vehicle strictly with row lock
+                $bookingRequest = VehicleBookingRequest::where('id', $id)
+                    ->whereHas('vehicle', function ($q) use ($user) {
+                        $q->where('vehicle_admin_id', $user->id);
+                    })
+                    ->lockForUpdate()
+                    ->first();
 
-            if (!$bookingRequest) {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'Booking request not found or unauthorized.'
-                ], 404);
-            }
-
-            if ($bookingRequest->status !== 'pending') {
-                return response()->json([
-                    'status' => false,
-                    'message' => 'This request has already been processed.'
-                ], 422);
-            }
-
-            if ($validated['status'] === 'accepted') {
-                // Double-Check Rule
-                $startDate = $bookingRequest->start_date;
-                $endDate = $bookingRequest->end_date;
-
-                $isBusy = VehicleBusySchedule::where('vehicle_id', $bookingRequest->vehicle_id)
-                    ->where(function ($query) use ($startDate, $endDate) {
-                        $query->whereBetween('start_date', [$startDate, $endDate])
-                            ->orWhereBetween('end_date', [$startDate, $endDate])
-                            ->orWhere(function ($q2) use ($startDate, $endDate) {
-                                $q2->where('start_date', '<=', $startDate)
-                                    ->where('end_date', '>=', $endDate);
-                            });
-                    })->exists();
-
-                if ($isBusy) {
-                    return response()->json([
+                if (!$bookingRequest) {
+                    return [
                         'status' => false,
-                        'message' => 'Cannot accept. The vehicle has overlapping busy schedules for these dates.',
-                    ], 409);
+                        'code' => 404,
+                        'message' => 'Booking request not found or unauthorized.',
+                    ];
                 }
 
-                $bookingRequest->update(['status' => 'accepted']);
-
-                // Create confirmed busy schedule
-                VehicleBusySchedule::create([
-                    'vehicle_id' => $bookingRequest->vehicle_id,
-                    'vehicle_admin_id' => $user->id,
-                    'start_date' => $startDate,
-                    'end_date' => $endDate,
-                    'reason' => 'Booking'
-                ]);
-
-                // Notify Main Admin
-                $mainAdmin = $bookingRequest->mainAdmin;
-                if ($mainAdmin) {
-                    $mainAdmin->notify(new BookingRequestStatusUpdatedNotification([
-                        'status' => 'accepted',
-                        'vehicle_name' => $bookingRequest->vehicle->name,
-                    ]));
+                if ($bookingRequest->status !== 'pending') {
+                    return [
+                        'status' => false,
+                        'code' => 422,
+                        'message' => 'This request has already been processed.',
+                    ];
                 }
 
-                return response()->json([
-                    'status' => true,
-                    'message' => 'Booking request accepted successfully.'
-                ], 200);
-            } else {
-                // Rejected
+                if ($validated['status'] === 'accepted') {
+                    $startDate = $bookingRequest->start_date;
+                    $endDate = $bookingRequest->end_date;
+
+                    $isBusy = VehicleBusySchedule::where('vehicle_id', $bookingRequest->vehicle_id)
+                        ->where(function ($query) use ($startDate, $endDate) {
+                            $query->whereBetween('start_date', [$startDate, $endDate])
+                                ->orWhereBetween('end_date', [$startDate, $endDate])
+                                ->orWhere(function ($q2) use ($startDate, $endDate) {
+                                    $q2->where('start_date', '<=', $startDate)
+                                        ->where('end_date', '>=', $endDate);
+                                });
+                        })
+                        ->lockForUpdate()
+                        ->exists();
+
+                    if ($isBusy) {
+                        return [
+                            'status' => false,
+                            'code' => 409,
+                            'message' => 'Cannot accept. The vehicle has overlapping busy schedules for these dates.',
+                        ];
+                    }
+
+                    $bookingRequest->update(['status' => 'accepted']);
+
+                    VehicleBusySchedule::create([
+                        'vehicle_id' => $bookingRequest->vehicle_id,
+                        'vehicle_admin_id' => $user->id,
+                        'start_date' => $startDate,
+                        'end_date' => $endDate,
+                        'reason' => 'Booking',
+                    ]);
+
+                    return [
+                        'status' => true,
+                        'code' => 200,
+                        'message' => 'Booking request accepted successfully.',
+                        'bookingRequest' => $bookingRequest,
+                        'notify_status' => 'accepted',
+                    ];
+                }
+
                 $bookingRequest->update([
                     'status' => 'rejected',
-                    'rejection_note' => $validated['rejection_note']
+                    'rejection_note' => $validated['rejection_note'],
                 ]);
 
-                // Notify Main Admin
-                $mainAdmin = $bookingRequest->mainAdmin;
-                if ($mainAdmin) {
-                    $mainAdmin->notify(new BookingRequestStatusUpdatedNotification([
-                        'status' => 'rejected',
-                        'vehicle_name' => $bookingRequest->vehicle->name,
-                        'rejection_note' => $validated['rejection_note']
-                    ]));
-                }
-
-                return response()->json([
+                return [
                     'status' => true,
-                    'message' => 'Booking request rejected successfully.'
-                ], 200);
+                    'code' => 200,
+                    'message' => 'Booking request rejected successfully.',
+                    'bookingRequest' => $bookingRequest,
+                    'notify_status' => 'rejected',
+                ];
+            });
+
+            if (!$result['status']) {
+                return response()->json([
+                    'status' => false,
+                    'message' => $result['message'],
+                ], $result['code']);
             }
+
+            $bookingRequest = $result['bookingRequest'];
+            $mainAdmin = $bookingRequest->mainAdmin;
+            if ($mainAdmin) {
+                $mainAdmin->notify(new BookingRequestStatusUpdatedNotification([
+                    'status' => $result['notify_status'],
+                    'vehicle_name' => $bookingRequest->vehicle->name,
+                    'rejection_note' => $result['notify_status'] === 'rejected' ? $validated['rejection_note'] : null,
+                ]));
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => $result['message'],
+            ], 200);
 
         } catch (ValidationException $e) {
             return response()->json([
@@ -280,6 +295,119 @@ class VehicleBookingRequestController extends Controller
             return response()->json([
                 'status' => false,
                 'message' => 'Something went wrong.'
+            ], 500);
+        }
+    }
+
+    public function cancelByMainAdmin(Request $request, $id)
+    {
+        try {
+            $user = $request->user();
+
+            $validated = $request->validate([
+                'cancellation_note' => 'nullable|string|max:1000',
+            ]);
+
+            $result = DB::transaction(function () use ($user, $id, $validated) {
+                $bookingRequest = VehicleBookingRequest::where('id', $id)
+                    ->where('main_admin_id', $user->id)
+                    ->lockForUpdate()
+                    ->first();
+
+                if (!$bookingRequest) {
+                    return [
+                        'status' => false,
+                        'code' => 404,
+                        'message' => 'Booking request not found or unauthorized.',
+                    ];
+                }
+
+                if (!in_array($bookingRequest->status, ['pending', 'accepted'], true)) {
+                    return [
+                        'status' => false,
+                        'code' => 422,
+                        'message' => 'Only pending or accepted booking requests can be cancelled.',
+                    ];
+                }
+
+                $wasAccepted = $bookingRequest->status === 'accepted';
+
+                $bookingRequest->update([
+                    'status' => 'cancelled',
+                    'rejection_note' => $validated['cancellation_note'] ?? $bookingRequest->rejection_note,
+                ]);
+
+                if ($wasAccepted) {
+                    VehicleBusySchedule::where('vehicle_id', $bookingRequest->vehicle_id)
+                        ->where('vehicle_admin_id', $bookingRequest->vehicle_admin_id)
+                        ->whereDate('start_date', $bookingRequest->start_date)
+                        ->whereDate('end_date', $bookingRequest->end_date)
+                        ->where('reason', 'Booking')
+                        ->delete();
+                }
+
+                return [
+                    'status' => true,
+                    'code' => 200,
+                    'was_accepted' => $wasAccepted,
+                    'bookingRequest' => $bookingRequest,
+                ];
+            });
+
+            if (!$result['status']) {
+                return response()->json([
+                    'status' => false,
+                    'message' => $result['message'],
+                ], $result['code']);
+            }
+
+            $bookingRequest = $result['bookingRequest'];
+            $vehicleAdmin = $bookingRequest->vehicleAdmin;
+            if ($vehicleAdmin) {
+                $vehicleAdmin->notify(new BookingRequestStatusUpdatedNotification([
+                    'status' => 'cancelled',
+                    'vehicle_name' => $bookingRequest->vehicle?->name ?? 'Vehicle',
+                    'rejection_note' => $validated['cancellation_note'] ?? null,
+                ]));
+            }
+
+            $startDate = $bookingRequest->start_date;
+            $endDate = $bookingRequest->end_date;
+
+            $replacementVehicles = Vehicle::query()
+                ->with('vehicleAdmin:id,name,phone,email')
+                ->whereRaw('LOWER(status) = ?', ['active'])
+                ->where('id', '!=', $bookingRequest->vehicle_id)
+                ->where('seating_capacity', '>=', $bookingRequest->passenger_count)
+                ->whereDoesntHave('busySchedules', function ($q) use ($startDate, $endDate) {
+                    $q->where(function ($query) use ($startDate, $endDate) {
+                        $query->whereBetween('start_date', [$startDate, $endDate])
+                            ->orWhereBetween('end_date', [$startDate, $endDate])
+                            ->orWhere(function ($q2) use ($startDate, $endDate) {
+                                $q2->where('start_date', '<=', $startDate)
+                                    ->where('end_date', '>=', $endDate);
+                            });
+                    });
+                })
+                ->get();
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Booking request cancelled successfully.',
+                'data' => $bookingRequest->fresh(['vehicle:id,name,registration_no,type', 'vehicleAdmin:id,name,email,phone']),
+                'replacement_vehicles' => $replacementVehicles,
+            ], 200);
+        } catch (ValidationException $e) {
+            return response()->json([
+                'status' => false,
+                'message' => 'Validation failed.',
+                'errors' => $e->errors(),
+            ], 422);
+        } catch (Throwable $e) {
+            Log::error('Failed to cancel booking request: ' . $e->getMessage());
+            return response()->json([
+                'status' => false,
+                'message' => 'Something went wrong.',
             ], 500);
         }
     }

@@ -26,17 +26,23 @@ class BookingRequestStatusUpdatedNotification extends Notification
     {
         $status = $this->bookingData['status'];
         $vehicleName = $this->bookingData['vehicle_name'];
-        
-        $message = $status === 'accepted' 
-            ? "$vehicleName booking confirmed!" 
-            : "$vehicleName booking rejected.";
+
+        $message = match ($status) {
+            'accepted' => "$vehicleName booking confirmed!",
+            'cancelled' => "$vehicleName booking cancelled by Main Admin.",
+            default => "$vehicleName booking rejected.",
+        };
+
+        $link = $status === 'cancelled'
+            ? '/dashboard/booking-requests'
+            : '/dashboard/vehicle-booking-status';
 
         return [
             'message' => $message,
             'vehicle_name' => $vehicleName,
             'status' => $status,
             'rejection_note' => $this->bookingData['rejection_note'] ?? null,
-            'link' => '/dashboard/vehicle-booking-status'
+            'link' => $link,
         ];
     }
 }

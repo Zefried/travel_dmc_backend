@@ -15,32 +15,43 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
-        // User::factory(10)->create();
-
-        User::firstOrCreate(
-            ['email' => 'zeffali7@gmai.com'],
+        $users = [
             [
+                'email' => 'zeffali7@gmail.com',
                 'name' => 'Zeff Ali',
                 'password' => bcrypt('secret123'),
                 'role' => 'admin',
                 'phone' => '9999999999',
-            ]
-        );
+            ],
+            [
+                'email' => 'rishal@123',
+                'name' => 'Rishal',
+                'password' => bcrypt('secret123'),
+                'role' => 'vehicle_admin',
+                'phone' => '8888888888',
+            ],
+            [
+                'email' => 'raj@123',
+                'name' => 'Raj',
+                'password' => bcrypt('secret123'),
+                'role' => 'hotel_admin',
+                'phone' => '7777777777',
+            ],
+        ];
+
+        foreach ($users as $data) {
+            $exists = User::where('email', $data['email'])
+                ->orWhere('phone', $data['phone'])
+                ->exists();
+
+            if (!$exists) {
+                User::create($data);
+            }
+        }
 
         $this->call([
             LocationSeeder::class,
-            TeamSeeder::class,
-            PropertySeeder::class,
-            RoomTypeSeeder::class,
-            RoomSeeder::class,
-            AmenitySeeder::class,
-            PropertyAmenityConfigSeeder::class,
-            RoomTypeAmenityConfigSeeder::class,
-            RoomConfigurationSeeder::class,
-            VehicleSeeder::class,
-            ActivitySeeder::class,
-            ActivityTransferSeeder::class,
-            ImageSeeder::class,
+            Inventory\Data\GuwahatiCitySeeder::class,
         ]);
     }
 }

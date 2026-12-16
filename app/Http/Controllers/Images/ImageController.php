@@ -5,7 +5,9 @@ namespace App\Http\Controllers\Images;
 use App\Http\Controllers\Controller;
 use App\Models\Image;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
@@ -172,6 +174,75 @@ class ImageController extends Controller
                 'status' => false,
                 'message' => 'Failed to upload images.',
             ], 500);
+        }
+    }
+
+    public function setPrimary($id)
+    {
+        try {
+            $image = Image::find($id);
+            if (!$image) {
+                return response()->json(['status' => false, 'message' => 'Image not found.'], 404);
+            }
+
+            DB::transaction(function () use ($image) {
+                Image::where('imageable_id', $image->imageable_id)
+                    ->where('imageable_type', $image->imageable_type)
+                    ->update(['is_primary' => false]);
+
+                $image->update(['is_primary' => true]);
+            });
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Primary image updated.',
+                'data' => $image->fresh(),
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Failed to set primary image: ' . $e->getMessage());
+            return response()->json(['status' => false, 'message' => 'Failed to set primary image.'], 500);
+        }
+    }
+
+    public function destroy($id)
+    {
+        try {
+            $image = Image::find($id);
+            if (!$image) {
+                return response()->json(['status' => false, 'message' => 'Image not found.'], 404);
+            }
+
+            $wasPrimary = (bool) $image->is_primary;
+            $imageableId = $image->imageable_id;
+            $imageableType = $image->imageable_type;
+            $url = $image->image_url;
+
+            $image->delete();
+
+            if ($url && !str_starts_with($url, 'http://') && !str_starts_with($url, 'https://')) {
+                $cleanPath = preg_replace('#^/?(storage/)?#', '', $url);
+                if ($cleanPath && Storage::disk('public')->exists($cleanPath)) {
+                    Storage::disk('public')->delete($cleanPath);
+                }
+            }
+
+            if ($wasPrimary) {
+                $next = Image::where('imageable_id', $imageableId)
+                    ->where('imageable_type', $imageableType)
+                    ->orderBy('sort_order')
+                    ->first();
+                if ($next) {
+                    $next->update(['is_primary' => true]);
+                }
+            }
+
+            return response()->json([
+                'status' => true,
+                'message' => 'Image deleted successfully.',
+            ]);
+        } catch (Throwable $e) {
+            Log::error('Failed to delete image: ' . $e->getMessage());
+            return response()->json(['status' => false, 'message' => 'Failed to delete image.'], 500);
         }
     }
 }

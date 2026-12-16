@@ -21,7 +21,7 @@ class AuthService
             }
 
             $validator = Validator::make($data, [
-                'email' => 'nullable|email',
+                'email' => ['nullable', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/'],
                 'phone' => 'nullable|string|max:20',
                 'password' => 'required|string',
             ]);
@@ -102,7 +102,7 @@ class AuthService
 
             $validator = Validator::make($data, [
                 'name' => 'required|string|max:255',
-                'email' => 'nullable|email|max:255|unique:users,email',
+                'email' => ['nullable', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/', 'max:255', 'unique:users,email'],
                 'phone' => 'nullable|string|max:20|unique:users,phone',
                 'password' => 'required|string|min:8',
             ]);
@@ -122,14 +122,17 @@ class AuthService
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'password' => Hash::make($validated['password']),
-                'role' => 'user',
+                'role' => 'agent',
             ]);
+
+            $token = $user->createToken('auth-token')->plainTextToken;
 
             return [
                 'status' => true,
-                'message' => 'User registered successfully',
+                'message' => 'Agent registered successfully',
                 'data' => [
                     'user' => $user,
+                    'token' => $token,
                 ],
                 'code' => 201
             ];
@@ -157,10 +160,10 @@ class AuthService
 
             $validator = Validator::make($data, [
                 'name' => 'required|string|max:255',
-                'email' => 'nullable|email|max:255|unique:users,email',
+                'email' => ['nullable', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/', 'max:255', 'unique:users,email'],
                 'phone' => 'nullable|string|max:20|unique:users,phone',
                 'password' => 'required|string|min:8',
-                'role' => 'required|in:hotel_admin,vehicle_admin,sub_admin,user,agents',
+                'role' => 'required|in:hotel_admin,vehicle_admin,sub_admin,user,agent',
             ]);
 
             if ($validator->fails()) {
@@ -214,10 +217,10 @@ class AuthService
 
             $validator = Validator::make($data, [
                 'name' => 'sometimes|required|string|max:255',
-                'email' => 'sometimes|nullable|email|max:255|unique:users,email,' . $id,
+                'email' => ['sometimes', 'nullable', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/', 'max:255', 'unique:users,email,' . $id],
                 'phone' => 'sometimes|nullable|string|max:20|unique:users,phone,' . $id,
                 'password' => 'sometimes|nullable|string|min:8',
-                'role' => 'sometimes|required|in:hotel_admin,vehicle_admin,sub_admin,user,agents',
+                'role' => 'sometimes|required|in:hotel_admin,vehicle_admin,sub_admin,user,agent',
                 'is_active' => 'sometimes|required|boolean',
             ]);
 

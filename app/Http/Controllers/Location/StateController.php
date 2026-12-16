@@ -162,7 +162,7 @@ class StateController extends Controller
 
             $states = $query
                 ->latest()
-                ->paginate(2);
+                ->paginate(10);
 
             return response()->json([
                 'status' => true,
@@ -213,6 +213,27 @@ class StateController extends Controller
                 'status' => false,
                 'message' => 'Failed to fetch state options.',
             ], 500);
+        }
+    }
+
+    public function destroy($id)
+    {
+        try {
+            $state = State::find($id);
+            if (!$state) {
+                return response()->json(['status' => false, 'message' => 'State not found.'], 404);
+            }
+            if (\App\Models\City::where('state_id', $state->id)->exists()) {
+                return response()->json([
+                    'status' => false,
+                    'message' => 'Cannot delete state with existing cities.',
+                ], 422);
+            }
+            $state->delete();
+            return response()->json(['status' => true, 'message' => 'State deleted successfully.'], 200);
+        } catch (Throwable $e) {
+            Log::error('Failed to delete state', ['state_id' => $id, 'error' => $e->getMessage()]);
+            return response()->json(['status' => false, 'message' => 'Failed to delete state.'], 500);
         }
     }
 }

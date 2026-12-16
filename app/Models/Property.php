@@ -54,4 +54,18 @@ class Property extends Model
     {
         return $this->belongsTo(City::class);
     }
+
+    public function images()
+    {
+        return $this->morphMany(Image::class, 'imageable')
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order');
+    }
+
+    public function primaryImage()
+    {
+        return $this->morphOne(Image::class, 'imageable')
+            ->orderByDesc('is_primary')
+            ->orderBy('sort_order');
+    }
 }
