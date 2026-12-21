@@ -557,7 +557,7 @@ class PropertyController extends Controller
             'name' => 'required|string|max:255',
             'type' => 'required|string|max:100',
             'star_rating' => 'nullable|integer|min:1|max:5',
-            'phone' => 'required|string|max:50|unique:properties,phone',
+            'phone' => 'required|string|max:50',
             'email' => 'nullable|email|max:255',
             'address' => 'nullable|string',
             'description' => 'nullable|string',

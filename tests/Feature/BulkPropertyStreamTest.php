@@ -102,5 +102,21 @@ class BulkPropertyStreamTest extends TestCase
         $this->assertDatabaseHas('properties', ['name' => 'Yellow Queen', 'city_id' => $city->id]);
         $this->assertDatabaseHas('room_types', ['name' => 'Deluxe Twin (1P,2P)', 'base_price' => 2800, 'on_season_rate' => 3000]);
         $this->assertDatabaseHas('room_configurations', ['name' => 'Extra Bed (Adult)', 'extra_price' => 1200, 'on_season_price' => 1000]);
+
+        // Two properties in the same hotel group sharing the exact same phone & email succeed
+        $sharedRes = $this->actingAs($admin, 'sanctum')
+            ->postJson('/api/hotel/properties/bulk-stream', [
+                'country_id' => $country->id,
+                'state_id' => $state->id,
+                'city_id' => $city->id,
+                'hotels' => [
+                    ['name' => 'Polo Towers', 'type' => 'hotel', 'star_rating' => 5, 'phone' => '99 8670 2889', 'email' => 'sales@hotelpolotowers.com', 'room_types' => []],
+                    ['name' => 'Polo Orchid Resort', 'type' => 'hotel', 'star_rating' => 5, 'phone' => '99 8670 2889', 'email' => 'sales@hotelpolotowers.com', 'room_types' => []],
+                ],
+            ]);
+        $sharedRes->assertStatus(200);
+        $this->assertStringContainsString('Bulk import complete! 2 hotel(s) & 0 room type(s) saved.', $sharedRes->streamedContent());
+        $this->assertDatabaseHas('properties', ['name' => 'Polo Towers', 'phone' => '99 8670 2889']);
+        $this->assertDatabaseHas('properties', ['name' => 'Polo Orchid Resort', 'phone' => '99 8670 2889']);
     }
 }
