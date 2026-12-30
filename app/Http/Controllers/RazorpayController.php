@@ -57,10 +57,12 @@ class RazorpayController extends Controller
             return response()->json(['status' => false, 'message' => 'Razorpay credentials are not configured.'], 500);
         }
 
+        $isCustomer = $user->role === 'user';
+        $paymentMode = $isCustomer ? 'net' : $validated['payment_mode'];
         $setting = PaymentSetting::current();
         $netAmount = (float) ($proposal->net_price > 0 ? $proposal->net_price : $proposal->total_price);
-        $grossAmount = (float) ($proposal->gross_price > 0 ? $proposal->gross_price : $netAmount);
-        $basePayable = $validated['payment_mode'] === 'gross' ? $grossAmount : $netAmount;
+        $grossAmount = $isCustomer ? $netAmount : (float) ($proposal->gross_price > 0 ? $proposal->gross_price : $netAmount);
+        $basePayable = $paymentMode === 'gross' ? $grossAmount : $netAmount;
         $isPartial = $validated['payment_plan'] === 'partial' && $setting->partial_payment_enabled;
 
         $payNowAmount = $isPartial
@@ -91,7 +93,7 @@ class RazorpayController extends Controller
             'razorpay_order_id' => $orderId,
             'amount' => $payNowAmount,
             'currency' => 'INR',
-            'payment_mode' => $validated['payment_mode'],
+            'payment_mode' => $paymentMode,
             'payment_plan' => $isPartial ? 'partial' : 'full',
             'status' => 'created',
             'meta' => [

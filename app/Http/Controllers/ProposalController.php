@@ -19,7 +19,7 @@ class ProposalController extends Controller
     private function ensureAllowedRole(Request $request): void
     {
         $role = $request->user()?->role;
-        if (!in_array($role, ['admin', 'subadmin', 'agent'], true)) {
+        if (!in_array($role, ['admin', 'subadmin', 'agent', 'user'], true)) {
             abort(403, 'Unauthorized for proposals.');
         }
     }
@@ -135,9 +135,10 @@ class ProposalController extends Controller
         if ($stopError = app(ProposalFulfillmentService::class)->validateStops($validated['payload'])) {
             return response()->json(['status' => false, 'message' => $stopError], 422);
         }
-        $markupType = $validated['markup_type'] ?? 'percentage';
-        $markupValue = (float) ($validated['markup_value'] ?? 0);
-        $grossPrice = $this->computeGross($netPrice, $markupType, $markupValue);
+        $isCustomer = $request->user()->role === 'user';
+        $markupType = $isCustomer ? 'flat' : ($validated['markup_type'] ?? 'percentage');
+        $markupValue = $isCustomer ? 0.0 : (float) ($validated['markup_value'] ?? 0);
+        $grossPrice = $isCustomer ? $netPrice : $this->computeGross($netPrice, $markupType, $markupValue);
         $adults = (int) $validated['adults'];
         $perAdult = $adults > 0 ? round($grossPrice / $adults, 2) : $grossPrice;
 
@@ -174,6 +175,10 @@ class ProposalController extends Controller
     public function updateMarkup(Request $request, $id)
     {
         $this->ensureAllowedRole($request);
+
+        if ($request->user()->role === 'user') {
+            return response()->json(['status' => false, 'message' => 'Customers cannot modify markup.'], 403);
+        }
 
         $proposal = Proposal::find($id);
         if (!$proposal) {
@@ -241,10 +246,12 @@ class ProposalController extends Controller
         if ($stopError = app(ProposalFulfillmentService::class)->validateStops($proposal->payload ?? [])) {
             return response()->json(['status' => false, 'message' => $stopError], 422);
         }
+        $isCustomer = $request->user()->role === 'user';
+        $paymentMode = $isCustomer ? 'net' : $validated['payment_mode'];
         $netAmount = (float) ($proposal->net_price > 0 ? $proposal->net_price : $proposal->total_price);
-        $grossAmount = (float) ($proposal->gross_price > 0 ? $proposal->gross_price : $netAmount);
-        $markupAmount = max(0, round($grossAmount - $netAmount, 2));
-        $basePayable = $validated['payment_mode'] === 'gross' ? $grossAmount : $netAmount;
+        $grossAmount = $isCustomer ? $netAmount : (float) ($proposal->gross_price > 0 ? $proposal->gross_price : $netAmount);
+        $markupAmount = $isCustomer ? 0.0 : max(0, round($grossAmount - $netAmount, 2));
+        $basePayable = $paymentMode === 'gross' ? $grossAmount : $netAmount;
 
         $isPartial = $validated['payment_plan'] === 'partial' && $setting->partial_payment_enabled;
         $paidAmount = $isPartial
@@ -252,12 +259,12 @@ class ProposalController extends Controller
             : $basePayable;
         $remainingAmount = max(0, round($basePayable - $paidAmount, 2));
 
-        $result = DB::transaction(function () use ($proposal, $request, $validated, $netAmount, $markupAmount, $grossAmount, $paidAmount, $remainingAmount, $isPartial) {
+        $result = DB::transaction(function () use ($proposal, $request, $validated, $paymentMode, $netAmount, $markupAmount, $grossAmount, $paidAmount, $remainingAmount, $isPartial) {
             $booking = ProposalBooking::create([
                 'booking_reference' => 'BK-' . strtoupper(Str::random(7)),
                 'proposal_id' => $proposal->id,
                 'agent_id' => $request->user()->id,
-                'payment_mode' => $validated['payment_mode'],
+                'payment_mode' => $paymentMode,
                 'payment_plan' => $isPartial ? 'partial' : 'full',
                 'net_amount' => $netAmount,
                 'markup_amount' => $markupAmount,
@@ -282,7 +289,7 @@ class ProposalController extends Controller
                     'status' => 'pending',
                     'history' => [[
                         'amount' => $paidAmount,
-                        'note' => 'Initial upfront payment (' . strtoupper($validated['payment_mode']) . ')',
+                        'note' => 'Initial upfront payment (' . strtoupper($paymentMode) . ')',
                         'recorded_by' => $request->user()->name ?? 'Agent',
                         'recorded_at' => now()->toDateTimeString(),
                     ]],

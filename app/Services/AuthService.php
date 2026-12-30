@@ -105,6 +105,7 @@ class AuthService
                 'email' => ['nullable', 'email', 'regex:/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/', 'max:255', 'unique:users,email'],
                 'phone' => 'nullable|string|max:20|unique:users,phone',
                 'password' => 'required|string|min:8',
+                'role' => 'nullable|in:user,agent',
             ]);
 
             if ($validator->fails()) {
@@ -116,20 +117,21 @@ class AuthService
             }
 
             $validated = $validator->validated();
+            $role = $validated['role'] ?? 'user';
 
             $user = User::create([
                 'name' => $validated['name'],
                 'email' => $validated['email'] ?? null,
                 'phone' => $validated['phone'] ?? null,
                 'password' => Hash::make($validated['password']),
-                'role' => 'agent',
+                'role' => $role,
             ]);
 
             $token = $user->createToken('auth-token')->plainTextToken;
 
             return [
                 'status' => true,
-                'message' => 'Agent registered successfully',
+                'message' => $role === 'agent' ? 'Agent registered successfully' : 'Account registered successfully',
                 'data' => [
                     'user' => $user,
                     'token' => $token,

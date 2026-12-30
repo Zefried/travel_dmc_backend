@@ -16,7 +16,7 @@ class BookingManagementController extends Controller
     public function index(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->role, ['admin', 'hotel_admin', 'agent'], true)) {
+        if (!in_array($user->role, ['admin', 'hotel_admin', 'agent', 'user'], true)) {
             return response()->json(['status' => false, 'message' => 'Unauthorized.'], 403);
         }
 
@@ -26,7 +26,7 @@ class BookingManagementController extends Controller
             'followups:id,proposal_booking_id,remaining_amount,status',
         ])->latest();
 
-        if ($user->role === 'agent') {
+        if (in_array($user->role, ['agent', 'user'], true)) {
             $query->where('agent_id', $user->id);
         }
 
@@ -168,7 +168,7 @@ class BookingManagementController extends Controller
     public function agentDashboard(Request $request)
     {
         $user = $request->user();
-        if (!in_array($user->role, ['agent', 'admin'], true)) {
+        if (!in_array($user->role, ['agent', 'user', 'admin'], true)) {
             return response()->json(['status' => false, 'message' => 'Unauthorized.'], 403);
         }
 
@@ -184,10 +184,12 @@ class BookingManagementController extends Controller
 
         $proposalsCount = \App\Models\Proposal::where('user_id', $user->id)->count();
         $pendingDue = $followups->where('status', 'pending')->sum(fn ($f) => (float) $f->remaining_amount);
-        $markupEarnings = $bookings
-            ->where('payment_mode', 'gross')
-            ->where('status', 'confirmed')
-            ->sum(fn ($b) => (float) $b->markup_amount);
+        $markupEarnings = $user->role === 'user'
+            ? 0.0
+            : $bookings
+                ->where('payment_mode', 'gross')
+                ->where('status', 'confirmed')
+                ->sum(fn ($b) => (float) $b->markup_amount);
 
         return response()->json([
             'status' => true,
