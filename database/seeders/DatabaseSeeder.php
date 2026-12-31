@@ -49,6 +49,21 @@ class DatabaseSeeder extends Seeder
             }
         }
 
+        // Optional production admin seeded from .env (ADMIN_SEED_EMAIL / ADMIN_SEED_PASSWORD)
+        $prodAdminEmail = env('ADMIN_SEED_EMAIL', 'admin@koysii.online');
+        $prodAdminPassword = env('ADMIN_SEED_PASSWORD');
+        if ($prodAdminPassword) {
+            User::updateOrCreate(
+                ['email' => $prodAdminEmail],
+                [
+                    'name' => 'Main Admin',
+                    'password' => bcrypt($prodAdminPassword),
+                    'role' => 'admin',
+                    'phone' => env('ADMIN_SEED_PHONE', '9999999998'),
+                ]
+            );
+        }
+
         $this->call([
             LocationSeeder::class,
             Inventory\Data\GuwahatiCitySeeder::class,
