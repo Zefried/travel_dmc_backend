@@ -59,7 +59,7 @@ class DatabaseSeeder extends Seeder
                     'name' => 'Main Admin',
                     'password' => bcrypt($prodAdminPassword),
                     'role' => 'admin',
-                    'phone' => env('ADMIN_SEED_PHONE', '9999999998'),
+                    'phone' => env('ADMIN_SEED_PHONE', '9854080052'),
                 ]
             );
         }
